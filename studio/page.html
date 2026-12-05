@@ -30,12 +30,20 @@
   #title{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#f3ead8;
          font-family:Inter,"Helvetica Neue",Arial,sans-serif;font-weight:800;letter-spacing:.14em;font-size:calc(var(--u)*56px);
          text-transform:uppercase;text-shadow:0 4px 24px rgba(0,0,0,.6);opacity:0}
+  #date{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+        pointer-events:none;opacity:0;z-index:5}
+  #date span{display:inline-block;padding:calc(var(--u)*10px) calc(var(--u)*28px);border-radius:calc(var(--u)*12px);
+        background:rgba(11,14,22,.62);border:2px solid rgba(232,197,106,.58);color:#fff6dc;
+        font-family:Inter,"Helvetica Neue",Arial,sans-serif;font-weight:900;letter-spacing:.07em;
+        font-size:calc(var(--u)*68px);line-height:1.1;text-transform:uppercase;
+        text-shadow:0 4px 20px rgba(0,0,0,.85);box-shadow:0 12px 36px rgba(0,0,0,.55)}
 </style></head>
 <body>
 <div id="stage">
   <canvas id="c"></canvas>
   <div id="vig"></div>
   <div id="title"></div>
+  <div id="date"></div>
   <div class="hud" id="hl"><div class="lab" id="ll"></div><div id="val" class="serif"></div>
     <div id="al"><div class="lab" id="all"></div><div id="alv" class="serif"></div></div></div>
   <div class="hud" id="hr"><div class="lab" id="rl"></div><div id="status"></div><div class="lab" id="sub"></div></div>

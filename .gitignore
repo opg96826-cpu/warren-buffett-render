@@ -1,3 +1,6 @@
 node_modules/
 *.mp4
+studio/render.js
+project/stills/
+stills/
 !project/

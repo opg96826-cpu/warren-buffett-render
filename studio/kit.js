@@ -266,10 +266,19 @@
     /** pop(k): scale the label, e.g. label.pop(KAZ.pop(t, 1.2)) to spring it in at 1.2 s */
     s.pop = k => s.scale.set(s.sx * k, s.sy * k, 1); return s;
   }
-  /** Flat sign with dark text on a light panel (or any colours). */
+  /** Flat sign with dark text on a light panel (or any colours). Auto-fits width so text never clips. */
   function sign(text, w = 2.4, h = .6, { bg = '#f3ead8', color = '#1c1c22', font = '800 70px Inter, Arial, sans-serif' } = {}) {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
-    g.fillStyle = bg; g.fillRect(0, 0, 512, 128); g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.fillText(text, 256, 68);
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d');
+    g.fillStyle = bg; g.fillRect(0, 0, 1024, 256);
+    const m = font.match(/(.*\b)(\d+)px(\b.*)/);
+    let f = m ? (m[1] + (Number(m[2]) * 2) + 'px' + m[3]) : '800 120px Inter, Arial, sans-serif';
+    g.font = f;
+    const tw = g.measureText(text).width;
+    if (tw > 940 && m) {
+      const sz = Math.max(36, Math.floor(Number(m[2]) * 2 * (930 / tw)));
+      g.font = m[1] + sz + 'px' + m[3];
+    }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.fillText(text, 512, 132);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
   }
@@ -304,22 +313,54 @@
     const show = cfg.hud && s.hud !== false;
     $('hl').style.display = $('hr').style.display = show ? '' : 'none';
     if (show) {
-      $('ll').textContent = s.leftLabel || cfg.leftLabel; $('rl').textContent = s.rightLabel || cfg.rightLabel;
-      const val = typeof s.value === 'function' ? s.value(t, k) : s.value;
-      $('val').innerHTML = (val == null ? '' : '<span class="x">' + cfg.prefix + '</span>' + val);
-      $('val').style.transform = `scale(${1 + .18 * (1 - smooth(t / .35))})`;
       const fv = v => typeof v === 'function' ? v(t, k) : v;
+      $('ll').textContent = fv(s.leftLabel) || cfg.leftLabel; $('rl').textContent = fv(s.rightLabel) || cfg.rightLabel;
+      const val = fv(s.value);
+      const pfx = s.prefix !== undefined ? (fv(s.prefix) ?? '') : cfg.prefix;
+      $('val').innerHTML = (val == null ? '' : (pfx ? '<span class="x">' + pfx + '</span>' : '') + val);
+      $('val').style.transform = `scale(${1 + .18 * (1 - smooth(t / .35))})`;
       $('status').textContent = fv(s.status) || ''; $('status').style.color = fv(s.statusColor) || '#f3ead8';
       $('sub').textContent = fv(s.sub) || '';
       const a = s.alert; $('al').style.display = a ? '' : 'none';
-      if (a) { $('all').textContent = a.label || cfg.alertLabel; $('alv').textContent = typeof a.value === 'function' ? a.value(t, k) : a.value; }
+      if (a) { $('all').textContent = fv(a.label) || cfg.alertLabel; $('alv').textContent = fv(a.value); }
     }
-    $('cap').innerHTML = s.caption || '';
-    const ci = s.capIn ?? cfg.capIn ?? .35, co = s.capOut ?? cfg.capOut ?? .35;
-    $('cap').style.opacity = smooth((t - ci) / Math.min(.4, ci + .12)) * (1 - smooth((t - (s.dur - co)) / Math.max(.05, co - .05)));
+    if (Array.isArray(s.captions) && s.captions.length) {
+      let ac = null;
+      for (let i = 0; i < s.captions.length; i++) {
+        const c = s.captions[i];
+        if (t >= c.t0 && (t < c.t1 || (i === s.captions.length - 1 && t <= s.dur + 0.05))) { ac = c; break; }
+      }
+      if (ac) {
+        $('cap').innerHTML = ac.text || '';
+        const span = Math.max(.2, ac.t1 - ac.t0), fi = Math.min(.14, span * .18), fo = Math.min(.10, span * .14);
+        $('cap').style.opacity = smooth((t - ac.t0) / fi) * (1 - smooth((t - (ac.t1 - fo)) / fo));
+      } else {
+        $('cap').innerHTML = ''; $('cap').style.opacity = 0;
+      }
+    } else {
+      const cap = typeof s.caption === 'function' ? s.caption(t, k) : s.caption;
+      $('cap').innerHTML = cap || '';
+      const ci = s.capIn ?? cfg.capIn ?? .35, co = s.capOut ?? cfg.capOut ?? .35;
+      $('cap').style.opacity = cap ? smooth((t - ci) / Math.min(.4, ci + .12)) * (1 - smooth((t - (s.dur - co)) / Math.max(.05, co - .05))) : 0;
+    }
     const card = typeof s.card === 'function' ? s.card(t, k) : s.card;
     $('card').style.display = card ? '' : 'none'; if (card) { $('card').innerHTML = card; $('card').style.opacity = smooth((t - .2) / .4) * (1 - smooth((t - (s.dur - .3)) / .3)); }
-    $('title').innerHTML = s.title || ''; $('title').style.opacity = s.title ? smooth((t - .2) / .5) * (1 - smooth((t - (s.dur - .4)) / .4)) : 0;
+    const ttl = typeof s.title === 'function' ? s.title(t, k) : s.title;
+    $('title').innerHTML = ttl || ''; $('title').style.opacity = ttl ? smooth((t - .2) / .5) * (1 - smooth((t - (s.dur - .4)) / .4)) : 0;
+    if ($('date')) {
+      let dt = null;
+      if (Array.isArray(s.dates)) dt = s.dates.find(d => t >= d.t0 && t < d.t1);
+      else if (s.date) dt = { t0: .15, t1: s.dur - .15, text: typeof s.date === 'function' ? s.date(t, k) : s.date };
+      if (dt && dt.text) {
+        $('date').innerHTML = '<span>' + dt.text + '</span>';
+        const ds = Math.max(.3, dt.t1 - dt.t0), dfi = Math.min(.28, ds * .22), dfo = Math.min(.28, ds * .22);
+        const dop = smooth((t - dt.t0) / dfi) * (1 - smooth((t - (dt.t1 - dfo)) / dfo));
+        $('date').style.opacity = dop;
+        $('date').style.transform = `scale(${0.92 + 0.08 * smooth((t - dt.t0) / dfi)})`;
+      } else {
+        $('date').innerHTML = ''; $('date').style.opacity = 0;
+      }
+    }
     $('vig').style.opacity = s.vignette === false ? 0 : 1;
     const L = s._live; L.update && L.update(t, k);
     renderer.render(L.scene, L.camera);
